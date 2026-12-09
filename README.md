@@ -27,7 +27,7 @@ Click the **ModeGrid** toolbar icon on any `localhost` or live URL to immediatel
 
 ## Install from Release
 
-1. Download `modegrid-v0.1.0.zip` from [GitHub Releases](https://github.com/shakilnwz/modegrid/releases).
+1. Download `modegrid-v<version>.zip` from [GitHub Releases](https://github.com/shakilnwz/modegrid/releases).
 2. Unzip the archive into a folder (for example, `modegrid/`).
 3. Open `chrome://extensions` in Chrome and enable **Developer mode**.
 4. Click **Load unpacked** and select the unzipped folder containing `manifest.json`.

@@ -10,8 +10,8 @@ import {
   type ThemeMode,
   type WorkspaceMode,
   type WorkspacePreferences,
-  buildDefaultPreferences,
   loadPreferences,
+  loadPreferencesSync,
   savePreferences,
 } from '../shared/storage';
 import { isSimulatableUrl, normalizeUrl } from '../shared/url';
@@ -70,7 +70,7 @@ function syncBrowserQueryUrl(nextUrl: string): void {
 }
 
 export default function App() {
-  const [prefs, setPrefs] = useState<WorkspacePreferences>(() => buildDefaultPreferences());
+  const [prefs, setPrefs] = useState<WorkspacePreferences>(() => loadPreferencesSync());
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [dnrReady, setDnrReady] = useState(false);
 
@@ -107,13 +107,13 @@ export default function App() {
       const queryMode = searchParams.get('mode');
 
       const nextPrefs: WorkspacePreferences = { ...loadedPrefs };
-      if (queryMode === 'multi') {
-        nextPrefs.mode = 'multi';
+      if (queryMode === 'single' || queryMode === 'multi') {
+        nextPrefs.mode = queryMode;
         const activePreset = PRESETS.find((p) => p.id === nextPrefs.activePresetId);
-        if (activePreset?.mode === 'single') {
+        if (activePreset && activePreset.mode !== queryMode) {
           nextPrefs.activePresetId = '';
         }
-        if (nextPrefs.multiDevices.length === 0) {
+        if (queryMode === 'multi' && nextPrefs.multiDevices.length === 0) {
           nextPrefs.multiDevices = PRESETS[0].deviceIds.map((id) => createActiveDevice(id));
           nextPrefs.activePresetId = PRESETS[0].id;
         }

@@ -23,6 +23,22 @@ describe('device catalog and presets', () => {
     // Default first preset launches Multi Phone + Laptop layout.
     expect(PRESETS[0].mode).toBe('multi');
     expect(PRESETS[0].deviceIds).toEqual(['iphone-16-pro', 'macbook-air-13']);
+
+    // Expanded catalog includes Pixel 5 and additional developer viewports.
+    expect(findDeviceSpec('pixel-5')).toMatchObject({ width: 393, height: 851 });
+    for (const id of [
+      'iphone-15',
+      'iphone-13-mini',
+      'galaxy-z-fold-5',
+      'compact-320',
+      'galaxy-tab-s9',
+      'surface-pro-7',
+      'laptop-1366',
+      'macbook-air-15',
+      'desktop-1440p',
+    ]) {
+      expect(findDeviceSpec(id)).toBeDefined();
+    }
   });
 
   it('applies custom dimensions and rotation swaps accurately', () => {

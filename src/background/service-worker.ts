@@ -22,13 +22,14 @@ chrome.action.onClicked.addListener(async (tab) => {
   // Enable tab-scoped framing bypass before navigating to the workbench so initial iframes never race.
   await enableFrameBypassForTab(tab.id);
 
-  const params = new URLSearchParams({ mode: 'multi' });
+  const params = new URLSearchParams();
   if (isSimulatableUrl(tab.url)) {
     params.set('url', tab.url!);
   }
 
+  const query = params.toString();
   await chrome.tabs.update(tab.id, {
-    url: `${workbenchBase}?${params.toString()}`,
+    url: query ? `${workbenchBase}?${query}` : workbenchBase,
   });
 });
 

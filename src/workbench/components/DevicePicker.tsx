@@ -128,7 +128,7 @@ export function DevicePicker({
       ref={containerRef}
       role="dialog"
       aria-label="Device picker"
-      className="mg-popover absolute top-[58px] right-3 z-50 w-[336px] overflow-hidden rounded-2xl border"
+      className="mg-popover absolute top-[46px] right-3 z-50 w-[336px] overflow-hidden rounded-2xl border"
       style={{ borderColor: 'var(--mg-border-strong)' }}
     >
       {/* Spotlight search bar */}

@@ -99,20 +99,20 @@ export function Toolbar({
 
   return (
     <header
-      className="mg-glass relative z-40 flex h-[52px] shrink-0 items-center justify-between gap-3 border-b px-3 select-none"
+      className="mg-glass relative z-40 flex h-10 shrink-0 items-center justify-between gap-2 border-b px-2.5 select-none"
       style={{ borderColor: 'var(--mg-border)' }}
     >
       {/* Left: Brand mark, Multi/Single segmented control, Preset menu */}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <div
-          className="flex h-7 w-7 items-center justify-center rounded-lg"
+          className="flex h-6 w-6 items-center justify-center rounded-md"
           title="ModeGrid"
           style={{
             background: 'linear-gradient(180deg, #2b2b31 0%, #17171b 100%)',
             boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.14)',
           }}
         >
-          <svg width="16" height="16" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 128 128" fill="none" aria-hidden="true">
             <rect x="18" y="28" width="28" height="72" rx="7" fill="#FFFFFF" fillOpacity="0.95" />
             <rect x="22" y="33" width="20" height="62" rx="4" fill="#18181C" />
             <rect x="54" y="32" width="56" height="50" rx="7" fill="#FFFFFF" fillOpacity="0.95" />
@@ -123,7 +123,7 @@ export function Toolbar({
 
         {/* macOS segmented control */}
         <div
-          className="flex items-center rounded-[9px] p-0.5"
+          className="flex items-center rounded-[8px] p-0.5"
           style={{ background: 'var(--mg-segment-bg)' }}
           role="group"
           aria-label="Layout mode"
@@ -135,7 +135,7 @@ export function Toolbar({
                 key={item}
                 type="button"
                 onClick={() => onModeChange(item)}
-                className="rounded-[7px] px-2.5 py-1 text-[12px] font-medium capitalize transition-all"
+                className="rounded-[6px] px-2 py-0.5 text-[11.5px] font-medium capitalize transition-all"
                 style={{
                   background: active ? 'var(--mg-segment-active)' : 'transparent',
                   color: active ? 'var(--mg-ink)' : 'var(--mg-ink-muted)',
@@ -153,7 +153,7 @@ export function Toolbar({
           <button
             type="button"
             onClick={() => setPresetMenuOpen((prev) => !prev)}
-            className="flex h-8 items-center gap-1.5 rounded-[9px] border px-2.5 text-[12px] font-medium transition-colors hover:bg-[var(--mg-surface-hover)]"
+            className="flex h-7 items-center gap-1.5 rounded-[8px] border px-2 text-[11.5px] font-medium transition-colors hover:bg-[var(--mg-surface-hover)]"
             style={{
               background: 'var(--mg-surface-muted)',
               borderColor: 'var(--mg-border)',
@@ -169,7 +169,7 @@ export function Toolbar({
 
           {presetMenuOpen && (
             <div
-              className="mg-popover absolute top-[38px] left-0 z-50 w-[236px] rounded-xl border p-1.5"
+              className="mg-popover absolute top-[34px] left-0 z-50 w-[236px] rounded-xl border p-1.5"
               style={{ borderColor: 'var(--mg-border-strong)' }}
             >
               {PRESETS.map((preset) => {
@@ -214,7 +214,7 @@ export function Toolbar({
       {/* Center: Safari-style URL pill */}
       <form
         onSubmit={onSubmitUrl}
-        className="flex h-8 min-w-0 flex-1 max-w-[480px] items-center gap-1 rounded-[10px] border px-1.5 transition-colors focus-within:border-[var(--mg-accent)]"
+        className="flex h-7 min-w-0 flex-1 max-w-[460px] items-center gap-1 rounded-[8px] border px-1 transition-colors focus-within:border-[var(--mg-accent)]"
         style={{
           background: 'var(--mg-surface-muted)',
           borderColor: 'var(--mg-border)',
@@ -225,11 +225,11 @@ export function Toolbar({
           onClick={handleReloadClick}
           disabled={!activeUrl}
           title="Reload all devices"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--mg-surface-hover)] disabled:opacity-35"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--mg-surface-hover)] disabled:opacity-35"
           style={{ color: 'var(--mg-ink-muted)' }}
         >
           <RotateCw
-            className={`h-3.5 w-3.5 transition-transform duration-300 ${
+            className={`h-3 w-3 transition-transform duration-300 ${
               reloadSpinning ? 'rotate-180' : ''
             }`}
           />
@@ -246,7 +246,7 @@ export function Toolbar({
           autoComplete="off"
           placeholder="localhost:3000 or https://example.com"
           aria-label="Target URL"
-          className="mg-mono min-w-0 flex-1 bg-transparent px-1 text-[12.5px] outline-none placeholder:text-[var(--mg-ink-muted)]"
+          className="mg-mono min-w-0 flex-1 bg-transparent px-1 text-[12px] outline-none placeholder:text-[var(--mg-ink-muted)]"
           style={{ color: 'var(--mg-ink)' }}
         />
 
@@ -255,10 +255,10 @@ export function Toolbar({
             type="button"
             onClick={onExitToPage}
             title="Exit ModeGrid and open original page"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--mg-surface-hover)]"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--mg-surface-hover)]"
             style={{ color: 'var(--mg-ink-muted)' }}
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-3 w-3" />
           </button>
         )}
       </form>
@@ -269,7 +269,7 @@ export function Toolbar({
           type="button"
           onClick={onToggleFrames}
           title={showFrames ? 'Switch to frameless viewports' : 'Show device bezels'}
-          className="flex h-8 w-8 items-center justify-center rounded-[9px] border transition-colors hover:bg-[var(--mg-surface-hover)]"
+          className="flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors hover:bg-[var(--mg-surface-hover)]"
           style={{
             background: showFrames ? 'var(--mg-accent-soft)' : 'var(--mg-surface-muted)',
             borderColor: showFrames ? 'transparent' : 'var(--mg-border)',
@@ -281,7 +281,7 @@ export function Toolbar({
 
         {/* Zoom control pill */}
         <div
-          className="hidden h-8 items-center rounded-[9px] border p-0.5 md:flex"
+          className="hidden h-7 items-center rounded-[8px] border p-0.5 md:flex"
           style={{
             background: 'var(--mg-surface-muted)',
             borderColor: 'var(--mg-border)',
@@ -291,7 +291,7 @@ export function Toolbar({
             type="button"
             onClick={onZoomFit}
             title="Auto-fit all devices (⌘0)"
-            className="rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors"
+            className="rounded-[6px] px-1.5 py-0.5 text-[11px] font-medium transition-colors"
             style={{
               background: zoomMode === 'fit' ? 'var(--mg-segment-active)' : 'transparent',
               color: zoomMode === 'fit' ? 'var(--mg-ink)' : 'var(--mg-ink-muted)',
@@ -304,7 +304,7 @@ export function Toolbar({
             type="button"
             onClick={() => onZoomStep(-0.1)}
             title="Zoom out (⌘-)"
-            className="flex h-6 w-6 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--mg-surface-hover)]"
+            className="flex h-5 w-5 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--mg-surface-hover)]"
             style={{ color: 'var(--mg-ink-muted)' }}
           >
             <Minus className="h-3 w-3" />
@@ -355,14 +355,14 @@ export function Toolbar({
             }}
             aria-label="Zoom percentage"
             title="Click to enter custom zoom (25%–150%)"
-            className="mg-mono h-6 w-12 rounded-[6px] bg-transparent text-center text-[11px] outline-none transition-colors hover:bg-[var(--mg-surface-hover)] focus:bg-[var(--mg-surface)] focus:ring-1 focus:ring-[var(--mg-accent)]"
+            className="mg-mono h-5 w-11 rounded-[6px] bg-transparent text-center text-[11px] outline-none transition-colors hover:bg-[var(--mg-surface-hover)] focus:bg-[var(--mg-surface)] focus:ring-1 focus:ring-[var(--mg-accent)]"
             style={{ color: 'var(--mg-ink-secondary)' }}
           />
           <button
             type="button"
             onClick={() => onZoomStep(0.1)}
             title="Zoom in (⌘+)"
-            className="flex h-6 w-6 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--mg-surface-hover)]"
+            className="flex h-5 w-5 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--mg-surface-hover)]"
             style={{ color: 'var(--mg-ink-muted)' }}
           >
             <Plus className="h-3 w-3" />
@@ -374,7 +374,7 @@ export function Toolbar({
           type="button"
           onClick={onCycleTheme}
           title={`Theme: ${theme} (click to cycle)`}
-          className="flex h-8 w-8 items-center justify-center rounded-[9px] border transition-colors hover:bg-[var(--mg-surface-hover)]"
+          className="flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors hover:bg-[var(--mg-surface-hover)]"
           style={{
             background: 'var(--mg-surface-muted)',
             borderColor: 'var(--mg-border)',
@@ -391,7 +391,7 @@ export function Toolbar({
           type="button"
           onClick={onTogglePicker}
           title={mode === 'multi' ? 'Add device (⌘K)' : 'Switch device (⌘K)'}
-          className="flex h-8 items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+          className="flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
           style={{ background: 'var(--mg-accent)' }}
         >
           <Plus className="h-3.5 w-3.5" />

@@ -22,7 +22,7 @@ export interface WorkspacePreferences {
   lastUrl: string;
 }
 
-const STORAGE_KEY = 'modegrid:preferences:v1';
+export const STORAGE_KEY = 'modegrid:preferences:v1';
 
 export function buildDefaultPreferences(): WorkspacePreferences {
   const defaultPreset = PRESETS[0];
@@ -49,9 +49,7 @@ function mergePreferences(raw: Partial<WorkspacePreferences> | undefined): Works
   return {
     mode: raw.mode === 'single' || raw.mode === 'multi' ? raw.mode : defaults.mode,
     activePresetId:
-      typeof raw.activePresetId === 'string' && raw.activePresetId
-        ? raw.activePresetId
-        : defaults.activePresetId,
+      typeof raw.activePresetId === 'string' ? raw.activePresetId : defaults.activePresetId,
     multiDevices:
       Array.isArray(raw.multiDevices) && raw.multiDevices.length > 0
         ? raw.multiDevices
@@ -79,38 +77,73 @@ function hasChromeStorage(): boolean {
   return typeof chrome !== 'undefined' && Boolean(chrome.storage?.local);
 }
 
+function getLocalStorage(): Storage | null {
+  try {
+    return typeof globalThis.localStorage !== 'undefined' ? globalThis.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readFromLocalStorage(): WorkspacePreferences | null {
+  const storage = getLocalStorage();
+  if (!storage) return null;
+
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return mergePreferences(JSON.parse(raw) as Partial<WorkspacePreferences>);
+  } catch {
+    return null;
+  }
+}
+
+function writeToLocalStorage(prefs: WorkspacePreferences): void {
+  const storage = getLocalStorage();
+  if (!storage) return;
+
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore localStorage quota/private-mode errors.
+  }
+}
+
+export function loadPreferencesSync(): WorkspacePreferences {
+  return readFromLocalStorage() ?? buildDefaultPreferences();
+}
+
 export async function loadPreferences(): Promise<WorkspacePreferences> {
+  const fromLocal = readFromLocalStorage();
+  if (fromLocal) {
+    return fromLocal;
+  }
+
   if (hasChromeStorage()) {
     try {
       const result = await chrome.storage.local.get(STORAGE_KEY);
-      return mergePreferences(result?.[STORAGE_KEY] as Partial<WorkspacePreferences> | undefined);
+      const raw = result?.[STORAGE_KEY] as Partial<WorkspacePreferences> | undefined;
+      if (raw && typeof raw === 'object') {
+        const merged = mergePreferences(raw);
+        writeToLocalStorage(merged);
+        return merged;
+      }
     } catch {
       return buildDefaultPreferences();
     }
   }
 
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return buildDefaultPreferences();
-    return mergePreferences(JSON.parse(raw) as Partial<WorkspacePreferences>);
-  } catch {
-    return buildDefaultPreferences();
-  }
+  return buildDefaultPreferences();
 }
 
 export async function savePreferences(prefs: WorkspacePreferences): Promise<void> {
+  writeToLocalStorage(prefs);
+
   if (hasChromeStorage()) {
     try {
       await chrome.storage.local.set({ [STORAGE_KEY]: prefs });
     } catch {
       // Ignore transient storage errors in extension context.
     }
-    return;
-  }
-
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // Ignore localStorage quota/private-mode errors in preview mode.
   }
 }
