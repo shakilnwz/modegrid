@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+:root,
+.theme-light {
+  color-scheme: light;
+  --mg-canvas: #f5f5f7;
+  --mg-dot: rgba(0, 0, 0, 0.065);
+  --mg-glass: rgba(255, 255, 255, 0.8);
+  --mg-popover: rgba(255, 255, 255, 0.92);
+  --mg-surface: #ffffff;
+  --mg-surface-muted: rgba(0, 0, 0, 0.048);
+  --mg-surface-hover: rgba(0, 0, 0, 0.075);
+  --mg-segment-bg: rgba(0, 0, 0, 0.055);
+  --mg-segment-active: #ffffff;
+  --mg-border: rgba(0, 0, 0, 0.08);
+  --mg-border-strong: rgba(0, 0, 0, 0.14);
+  --mg-ink: #1d1d1f;
+  --mg-ink-secondary: #515154;
+  --mg-ink-muted: #6e6e73;
+  --mg-accent: #007aff;
+  --mg-accent-soft: rgba(0, 122, 255, 0.12);
+  --mg-shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --mg-shadow-popover:
+    0 20px 50px -12px rgba(0, 0, 0, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.06),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --mg-shadow-device:
+    0 24px 48px -12px rgba(0, 0, 0, 0.16),
+    0 8px 20px -4px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --mg-canvas: #111113;
+  --mg-dot: rgba(255, 255, 255, 0.055);
+  --mg-glass: rgba(26, 26, 30, 0.8);
+  --mg-popover: rgba(34, 34, 38, 0.94);
+  --mg-surface: #1b1b1f;
+  --mg-surface-muted: rgba(255, 255, 255, 0.07);
+  --mg-surface-hover: rgba(255, 255, 255, 0.12);
+  --mg-segment-bg: rgba(255, 255, 255, 0.07);
+  --mg-segment-active: rgba(255, 255, 255, 0.16);
+  --mg-border: rgba(255, 255, 255, 0.09);
+  --mg-border-strong: rgba(255, 255, 255, 0.16);
+  --mg-ink: #f5f5f7;
+  --mg-ink-secondary: #d1d1d6;
+  --mg-ink-muted: #98989d;
+  --mg-accent: #0a84ff;
+  --mg-accent-soft: rgba(10, 132, 255, 0.18);
+  --mg-shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  --mg-shadow-popover:
+    0 24px 60px -12px rgba(0, 0, 0, 0.65),
+    0 8px 20px rgba(0, 0, 0, 0.4),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  --mg-shadow-device:
+    0 32px 64px -16px rgba(0, 0, 0, 0.72),
+    0 12px 24px -6px rgba(0, 0, 0, 0.45),
+    0 0 0 0.5px rgba(255, 255, 255, 0.09);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mg-mono {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mg-dot-grid {
+  background-color: var(--mg-canvas);
+  background-image: radial-gradient(var(--mg-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.mg-glass {
+  background: var(--mg-glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+.mg-popover {
+  background: var(--mg-popover);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: var(--mg-shadow-popover);
+}
+
+.mg-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.mg-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mg-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--mg-border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}

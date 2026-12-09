@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEVICE_CATALOG,
+  PRESETS,
+  createActiveDevice,
+  findDeviceSpec,
+  getEffectiveDimensions,
+  getTotalVisualSize,
+} from '../src/shared/devices';
+
+describe('device catalog and presets', () => {
+  it('has unique device IDs and valid preset device references', () => {
+    const ids = new Set(DEVICE_CATALOG.map((d) => d.id));
+    expect(ids.size).toBe(DEVICE_CATALOG.length);
+
+    for (const preset of PRESETS) {
+      expect(preset.deviceIds.length).toBeGreaterThan(0);
+      for (const deviceId of preset.deviceIds) {
+        expect(findDeviceSpec(deviceId)).toBeDefined();
+      }
+    }
+
+    // Default first preset launches Multi Phone + Laptop layout.
+    expect(PRESETS[0].mode).toBe('multi');
+    expect(PRESETS[0].deviceIds).toEqual(['iphone-16-pro', 'macbook-air-13']);
+  });
+
+  it('applies custom dimensions and rotation swaps accurately', () => {
+    const spec = findDeviceSpec('iphone-16-pro')!;
+    const active = createActiveDevice(spec.id);
+
+    expect(getEffectiveDimensions(spec, active)).toEqual({ width: 393, height: 852 });
+
+    const rotated = { ...active, rotated: true };
+    expect(getEffectiveDimensions(spec, rotated)).toEqual({ width: 852, height: 393 });
+
+    const customRotated = {
+      ...active,
+      rotated: true,
+      customWidth: 400,
+      customHeight: 800,
+    };
+    expect(getEffectiveDimensions(spec, customRotated)).toEqual({ width: 800, height: 400 });
+  });
+
+  it('adds bezel chrome dimensions only when frames are enabled', () => {
+    const framed = getTotalVisualSize({ width: 1280, height: 832 }, 'laptop', true);
+    const frameless = getTotalVisualSize({ width: 1280, height: 832 }, 'laptop', false);
+
+    expect(framed.width).toBeGreaterThan(1280);
+    expect(framed.height).toBeGreaterThan(832);
+    expect(frameless).toEqual({ width: 1282, height: 834 });
+  });
+});
