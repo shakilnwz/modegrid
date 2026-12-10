@@ -50,8 +50,8 @@ export function computeFitScale(
   const {
     gap = 28,
     paddingX = 56,
-    paddingY = 48,
-    headerHeight = 40,
+    paddingY = 24,
+    headerHeight = 32,
     maxScale = 1,
     minScale = 0.2,
   } = options;

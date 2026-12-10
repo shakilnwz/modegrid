@@ -9,10 +9,12 @@ import {
 } from '../../shared/devices';
 import type { WorkspaceMode, ZoomMode } from '../../shared/storage';
 import { clampZoom, computeFitScale } from '../../shared/viewport';
-import { DeviceCard } from './DeviceCard';
+import { DeviceCard, type FallbackSync, type ForcedNavigation } from './DeviceCard';
 
 interface CanvasProps {
   url: string;
+  forcedNav: ForcedNavigation;
+  fallbackSync: FallbackSync;
   dnrReady: boolean;
   mode: WorkspaceMode;
   devices: ActiveDevice[];
@@ -23,6 +25,7 @@ interface CanvasProps {
   globalReloadKey: number;
   onFitScaleChange: (scale: number) => void;
   onQuickLaunchUrl: (rawUrl: string) => void;
+  onRegisterIframe: (instanceId: string, iframe: HTMLIFrameElement | null) => void;
   onRotateDevice: (instanceId: string) => void;
   onResizeDevice: (instanceId: string, width: number, height: number) => void;
   onRemoveDevice: (instanceId: string) => void;
@@ -37,6 +40,8 @@ const STARTER_URLS = [
 
 export function Canvas({
   url,
+  forcedNav,
+  fallbackSync,
   dnrReady,
   mode,
   devices,
@@ -47,6 +52,7 @@ export function Canvas({
   globalReloadKey,
   onFitScaleChange,
   onQuickLaunchUrl,
+  onRegisterIframe,
   onRotateDevice,
   onResizeDevice,
   onRemoveDevice,
@@ -182,7 +188,7 @@ export function Canvas({
   return (
     <main
       ref={stageRef}
-      className="mg-dot-grid mg-scrollbar flex-1 overflow-auto px-7 py-6"
+      className="mg-dot-grid mg-scrollbar flex-1 overflow-auto px-7 py-3"
     >
       {dnrReady && (
         <div className="mx-auto flex w-max min-w-full min-h-full items-center justify-center">
@@ -193,10 +199,13 @@ export function Canvas({
                 activeDevice={entry.active}
                 spec={entry.spec}
                 url={url}
+                forcedNav={forcedNav}
+                fallbackSync={fallbackSync}
                 scale={activeScale}
                 showFrames={showFrames}
                 canRemove={mode === 'multi' && resolvedDevices.length > 1}
                 globalReloadKey={globalReloadKey}
+                onRegisterIframe={onRegisterIframe}
                 onRotate={() => onRotateDevice(entry.active.instanceId)}
                 onResize={(width, height) =>
                   onResizeDevice(entry.active.instanceId, width, height)

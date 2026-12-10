@@ -15,8 +15,10 @@ import {
   savePreferences,
 } from '../shared/storage';
 import { isSimulatableUrl, normalizeUrl } from '../shared/url';
+import { FrameUrlSyncCoordinator } from '../shared/url-sync';
 import { clampZoom } from '../shared/viewport';
 import { Canvas } from './components/Canvas';
+import type { FallbackSync, ForcedNavigation } from './components/DeviceCard';
 import { DevicePicker } from './components/DevicePicker';
 import { Toolbar } from './components/Toolbar';
 
@@ -76,12 +78,23 @@ export default function App() {
 
   const [url, setUrl] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
+  const [forcedNav, setForcedNav] = useState<ForcedNavigation>({ url: '', version: 0 });
+  const [fallbackSync, setFallbackSync] = useState<FallbackSync>({
+    url: '',
+    targetInstanceIds: [],
+    version: 0,
+  });
   const [globalReloadKey, setGlobalReloadKey] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [fitScale, setFitScale] = useState(1);
   const [systemDark, setSystemDark] = useState(resolveSystemDark);
 
   const urlInputRef = useRef<HTMLInputElement>(null);
+  const syncCoordinatorRef = useRef(new FrameUrlSyncCoordinator());
+  const iframeMapRef = useRef(new Map<string, HTMLIFrameElement>());
+  const readyIframesRef = useRef(new Set<string>());
+  const syncUrlRef = useRef(prefs.syncUrl);
+  const activeDeviceIdsRef = useRef<string[]>([]);
 
   // Track OS dark mode changes when theme === 'system'.
   useEffect(() => {
@@ -126,9 +139,11 @@ export default function App() {
         syncBrowserQueryUrl(initialUrl);
       }
 
+      syncCoordinatorRef.current.setCanonicalUrl(initialUrl);
       setPrefs(nextPrefs);
       setUrl(initialUrl);
       setDraftUrl(initialUrl);
+      setForcedNav({ url: initialUrl, version: 1 });
       setPrefsLoaded(true);
       setDnrReady(true);
     }
@@ -137,6 +152,70 @@ export default function App() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // Listen for direct URL updates reported via postMessage from active device iframes.
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: unknown; url?: unknown } | null;
+      if (!data || data.type !== 'MODEGRID_FRAME_URL' || typeof data.url !== 'string') return;
+      const nextUrl = data.url;
+      if (!isSimulatableUrl(nextUrl)) return;
+
+      let sourceId = '';
+      for (const [id, iframe] of iframeMapRef.current) {
+        if (iframe.contentWindow === event.source) {
+          sourceId = id;
+          break;
+        }
+      }
+      if (!sourceId) return;
+
+      readyIframesRef.current.add(sourceId);
+      if (!syncUrlRef.current) return;
+
+      const decision = syncCoordinatorRef.current.evaluateNavigation({
+        sourceId,
+        url: nextUrl,
+        activeIds: activeDeviceIdsRef.current,
+      });
+      if (!decision.shouldSync) return;
+
+      setUrl(nextUrl);
+      if (document.activeElement !== urlInputRef.current) {
+        setDraftUrl(nextUrl);
+      }
+      syncBrowserQueryUrl(nextUrl);
+      setPrefs((prev) => (prev.lastUrl === nextUrl ? prev : { ...prev, lastUrl: nextUrl }));
+
+      const fallbackTargetIds: string[] = [];
+      for (const siblingId of decision.siblingIds) {
+        const siblingIframe = iframeMapRef.current.get(siblingId);
+        if (siblingIframe?.contentWindow && readyIframesRef.current.has(siblingId)) {
+          try {
+            siblingIframe.contentWindow.postMessage(
+              { type: 'MODEGRID_NAVIGATE', url: nextUrl },
+              '*'
+            );
+            continue;
+          } catch {
+            // Fall back to updating the iframe src below.
+          }
+        }
+        fallbackTargetIds.push(siblingId);
+      }
+
+      if (fallbackTargetIds.length > 0) {
+        setFallbackSync((prev) => ({
+          url: nextUrl,
+          targetInstanceIds: fallbackTargetIds,
+          version: prev.version + 1,
+        }));
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
   }, []);
 
   // Persist workspace preferences once initial hydration is finished.
@@ -152,18 +231,41 @@ export default function App() {
     []
   );
 
+  const handleRegisterIframe = useCallback(
+    (instanceId: string, iframe: HTMLIFrameElement | null) => {
+      if (iframe) {
+        iframeMapRef.current.set(instanceId, iframe);
+      } else {
+        iframeMapRef.current.delete(instanceId);
+        readyIframesRef.current.delete(instanceId);
+        syncCoordinatorRef.current.removeDevice(instanceId);
+      }
+    },
+    []
+  );
+
   const navigateToUrl = useCallback(
     (rawInput: string) => {
       const normalized = normalizeUrl(rawInput);
       if (!isSimulatableUrl(normalized)) return;
 
+      readyIframesRef.current.clear();
+      syncCoordinatorRef.current.setCanonicalUrl(normalized);
       setUrl(normalized);
       setDraftUrl(normalized);
+      setForcedNav((prev) => ({ url: normalized, version: prev.version + 1 }));
       syncBrowserQueryUrl(normalized);
       updatePrefs((prev) => ({ ...prev, lastUrl: normalized }));
     },
     [updatePrefs]
   );
+
+  const handleReloadAll = useCallback(() => {
+    readyIframesRef.current.clear();
+    syncCoordinatorRef.current.setCanonicalUrl(url);
+    setForcedNav((prev) => ({ url, version: prev.version + 1 }));
+    setGlobalReloadKey((prev) => prev + 1);
+  }, [url]);
 
   const handleSubmitUrl = useCallback(
     (e: FormEvent) => {
@@ -265,6 +367,14 @@ export default function App() {
   const handleToggleFrames = useCallback(() => {
     updatePrefs((prev) => ({ ...prev, showFrames: !prev.showFrames }));
   }, [updatePrefs]);
+
+  const handleToggleSyncUrl = useCallback(() => {
+    const nextEnabled = !prefs.syncUrl;
+    if (nextEnabled) {
+      syncCoordinatorRef.current.reset();
+    }
+    updatePrefs((prev) => ({ ...prev, syncUrl: nextEnabled }));
+  }, [prefs.syncUrl, updatePrefs]);
 
   const handleSelectDevice = useCallback(
     (deviceId: string) => {
@@ -387,6 +497,8 @@ export default function App() {
 
   const resolvedDark = prefs.theme === 'dark' || (prefs.theme === 'system' && systemDark);
   const activeDevices = prefs.mode === 'single' ? [prefs.singleDevice] : prefs.multiDevices;
+  syncUrlRef.current = prefs.syncUrl;
+  activeDeviceIdsRef.current = activeDevices.map((d) => d.instanceId);
 
   return (
     <div
@@ -399,6 +511,7 @@ export default function App() {
         activePresetId={prefs.activePresetId}
         draftUrl={draftUrl}
         activeUrl={url}
+        syncUrl={prefs.syncUrl}
         showFrames={prefs.showFrames}
         theme={prefs.theme}
         zoomMode={prefs.zoomMode}
@@ -408,8 +521,9 @@ export default function App() {
         onSelectPreset={handleSelectPreset}
         onDraftUrlChange={setDraftUrl}
         onSubmitUrl={handleSubmitUrl}
-        onReloadAll={() => setGlobalReloadKey((prev) => prev + 1)}
+        onReloadAll={handleReloadAll}
         onExitToPage={handleExitToPage}
+        onToggleSyncUrl={handleToggleSyncUrl}
         onToggleFrames={handleToggleFrames}
         onZoomFit={handleZoomFit}
         onZoomStep={handleZoomStep}
@@ -430,6 +544,8 @@ export default function App() {
 
       <Canvas
         url={url}
+        forcedNav={forcedNav}
+        fallbackSync={fallbackSync}
         dnrReady={dnrReady}
         mode={prefs.mode}
         devices={activeDevices}
@@ -440,6 +556,7 @@ export default function App() {
         globalReloadKey={globalReloadKey}
         onFitScaleChange={setFitScale}
         onQuickLaunchUrl={navigateToUrl}
+        onRegisterIframe={handleRegisterIframe}
         onRotateDevice={handleRotateDevice}
         onResizeDevice={handleResizeDevice}
         onRemoveDevice={handleRemoveDevice}

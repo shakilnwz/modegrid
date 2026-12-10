@@ -29,6 +29,20 @@ describe('viewport scaling math', () => {
     expect(totalScaledWidth).toBeLessThanOrEqual(container.width);
   });
 
+  it('fits a frameless Phone + Laptop pair at 1.0 scale on a 1900x920 stage and scales on height-constrained stages', () => {
+    const phone = { width: 395, height: 854 };
+    const laptop = { width: 1282, height: 834 };
+
+    expect(computeFitScale([phone, laptop], { width: 1900, height: 920 })).toBe(1);
+
+    const constrainedContainer = { width: 1900, height: 800 };
+    const constrainedScale = computeFitScale([phone, laptop], constrainedContainer);
+    expect(constrainedScale).toBeLessThan(1);
+    expect(Math.max(phone.height, laptop.height) * constrainedScale + 24 + 32).toBeLessThanOrEqual(
+      constrainedContainer.height
+    );
+  });
+
   it('clamps fit scale to minScale on tiny viewports', () => {
     const scale = computeFitScale(
       [{ width: 1920, height: 1080 }, { width: 1728, height: 1117 }],

@@ -16,10 +16,13 @@ export default defineConfig({
       input: {
         workbench: resolve(__dirname, 'workbench.html'),
         background: resolve(__dirname, 'src/background/service-worker.ts'),
+        'frame-sync': resolve(__dirname, 'src/content/frame-sync.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) =>
-          chunkInfo.name === 'background' ? 'background.js' : 'assets/[name]-[hash].js',
+          chunkInfo.name === 'background' || chunkInfo.name === 'frame-sync'
+            ? '[name].js'
+            : 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },

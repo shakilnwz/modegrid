@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { RefreshCw, RotateCcw, X } from 'lucide-react';
 import {
   type ActiveDevice,
@@ -8,14 +8,28 @@ import {
 } from '../../shared/devices';
 import { DeviceFrame } from './DeviceFrame';
 
+export interface ForcedNavigation {
+  url: string;
+  version: number;
+}
+
+export interface FallbackSync {
+  url: string;
+  targetInstanceIds: string[];
+  version: number;
+}
+
 interface DeviceCardProps {
   activeDevice: ActiveDevice;
   spec: DeviceSpec;
   url: string;
+  forcedNav: ForcedNavigation;
+  fallbackSync: FallbackSync;
   scale: number;
   showFrames: boolean;
   canRemove: boolean;
   globalReloadKey: number;
+  onRegisterIframe: (instanceId: string, iframe: HTMLIFrameElement | null) => void;
   onRotate: () => void;
   onResize: (width: number, height: number) => void;
   onRemove: () => void;
@@ -34,10 +48,13 @@ export function DeviceCard({
   activeDevice,
   spec,
   url,
+  forcedNav,
+  fallbackSync,
   scale,
   showFrames,
   canRemove,
   globalReloadKey,
+  onRegisterIframe,
   onRotate,
   onResize,
   onRemove,
@@ -45,7 +62,29 @@ export function DeviceCard({
   const dims = getEffectiveDimensions(spec, activeDevice);
   const visualSize = getTotalVisualSize(dims, spec.frameStyle, showFrames);
 
-  const [localReloadKey, setLocalReloadKey] = useState(0);
+  const [cardNav, setCardNav] = useState(() => ({
+    src: url,
+    forcedVersion: forcedNav.version,
+    fallbackVersion: fallbackSync.version,
+    reloadCount: 0,
+  }));
+
+  if (forcedNav.version !== cardNav.forcedVersion) {
+    setCardNav((prev) => ({
+      ...prev,
+      src: forcedNav.url,
+      forcedVersion: forcedNav.version,
+    }));
+  } else if (fallbackSync.version !== cardNav.fallbackVersion) {
+    const shouldNavigate = fallbackSync.targetInstanceIds.includes(activeDevice.instanceId);
+    setCardNav((prev) => ({
+      ...prev,
+      src: shouldNavigate ? fallbackSync.url : prev.src,
+      fallbackVersion: fallbackSync.version,
+      reloadCount: shouldNavigate ? prev.reloadCount + 1 : prev.reloadCount,
+    }));
+  }
+
   const [isSpinning, setIsSpinning] = useState(false);
   const [isEditingSize, setIsEditingSize] = useState(false);
   const [draftW, setDraftW] = useState(String(dims.width));
@@ -57,7 +96,11 @@ export function DeviceCard({
   }, [dims.width, dims.height]);
 
   const handleLocalReload = () => {
-    setLocalReloadKey((prev) => prev + 1);
+    setCardNav((prev) => ({
+      ...prev,
+      src: url,
+      reloadCount: prev.reloadCount + 1,
+    }));
     setIsSpinning(true);
     window.setTimeout(() => setIsSpinning(false), 450);
   };
@@ -76,13 +119,20 @@ export function DeviceCard({
 
   const scaledWidth = Math.max(1, Math.round(visualSize.width * scale));
   const scaledHeight = Math.max(1, Math.round(visualSize.height * scale));
-  const iframeKey = `${activeDevice.instanceId}-${globalReloadKey}-${localReloadKey}`;
+  const iframeKey = `${activeDevice.instanceId}-${forcedNav.version}-${globalReloadKey}-${cardNav.reloadCount}`;
+
+  const iframeRef = useCallback(
+    (el: HTMLIFrameElement | null) => {
+      onRegisterIframe(activeDevice.instanceId, el);
+    },
+    [activeDevice.instanceId, onRegisterIframe]
+  );
 
   return (
     <div className="group flex shrink-0 flex-col items-center">
       {/* Crisp 1:1 device header bar */}
       <div
-        className="mb-2.5 flex items-center justify-between gap-2 px-1"
+        className="mb-1.5 flex items-center justify-between gap-2 px-1"
         style={{ width: Math.max(scaledWidth, 210), maxWidth: Math.max(scaledWidth, 260) }}
       >
         <div className="flex min-w-0 items-center gap-1.5">
@@ -216,7 +266,9 @@ export function DeviceCard({
           >
             <iframe
               key={iframeKey}
-              src={url}
+              ref={iframeRef}
+              name={activeDevice.instanceId}
+              src={cardNav.src}
               title={`${spec.name} (${dims.width}×${dims.height})`}
               allow="clipboard-read; clipboard-write; fullscreen"
               style={{

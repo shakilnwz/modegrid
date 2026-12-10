@@ -20,6 +20,7 @@ export interface WorkspacePreferences {
   manualZoom: number;
   customDevices: DeviceSpec[];
   lastUrl: string;
+  syncUrl: boolean;
 }
 
 export const STORAGE_KEY = 'modegrid:preferences:v1';
@@ -37,6 +38,7 @@ export function buildDefaultPreferences(): WorkspacePreferences {
     manualZoom: 0.75,
     customDevices: [],
     lastUrl: '',
+    syncUrl: true,
   };
 }
 
@@ -70,6 +72,7 @@ function mergePreferences(raw: Partial<WorkspacePreferences> | undefined): Works
         : defaults.manualZoom,
     customDevices: Array.isArray(raw.customDevices) ? raw.customDevices : defaults.customDevices,
     lastUrl: typeof raw.lastUrl === 'string' ? raw.lastUrl : defaults.lastUrl,
+    syncUrl: typeof raw.syncUrl === 'boolean' ? raw.syncUrl : defaults.syncUrl,
   };
 }
 

@@ -4,6 +4,8 @@ import {
   ChevronDown,
   ExternalLink,
   Layers,
+  Link2,
+  Link2Off,
   Minus,
   Monitor,
   Moon,
@@ -21,6 +23,7 @@ interface ToolbarProps {
   activePresetId: string;
   draftUrl: string;
   activeUrl: string;
+  syncUrl: boolean;
   showFrames: boolean;
   theme: ThemeMode;
   zoomMode: ZoomMode;
@@ -32,6 +35,7 @@ interface ToolbarProps {
   onSubmitUrl: (e: FormEvent) => void;
   onReloadAll: () => void;
   onExitToPage: () => void;
+  onToggleSyncUrl: () => void;
   onToggleFrames: () => void;
   onZoomFit: () => void;
   onZoomStep: (delta: number) => void;
@@ -45,6 +49,7 @@ export function Toolbar({
   activePresetId,
   draftUrl,
   activeUrl,
+  syncUrl,
   showFrames,
   theme,
   zoomMode,
@@ -56,6 +61,7 @@ export function Toolbar({
   onSubmitUrl,
   onReloadAll,
   onExitToPage,
+  onToggleSyncUrl,
   onToggleFrames,
   onZoomFit,
   onZoomStep,
@@ -263,8 +269,28 @@ export function Toolbar({
         )}
       </form>
 
-      {/* Right: Frame toggle, Zoom controls, Theme toggle, + Device */}
+      {/* Right: URL sync toggle, Frame toggle, Zoom controls, Theme toggle, + Device */}
       <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onToggleSyncUrl}
+          aria-pressed={syncUrl}
+          aria-label="Toggle URL sync across devices"
+          title={
+            syncUrl
+              ? 'URL sync on — navigation mirrors across open devices'
+              : 'URL sync off — click to sync navigation across open devices'
+          }
+          className="flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors hover:bg-[var(--mg-surface-hover)]"
+          style={{
+            background: syncUrl ? 'var(--mg-accent-soft)' : 'var(--mg-surface-muted)',
+            borderColor: syncUrl ? 'transparent' : 'var(--mg-border)',
+            color: syncUrl ? 'var(--mg-accent)' : 'var(--mg-ink-muted)',
+          }}
+        >
+          {syncUrl ? <Link2 className="h-3.5 w-3.5" /> : <Link2Off className="h-3.5 w-3.5" />}
+        </button>
+
         <button
           type="button"
           onClick={onToggleFrames}

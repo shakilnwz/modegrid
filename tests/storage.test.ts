@@ -83,4 +83,16 @@ describe('preferences localStorage persistence', () => {
     expect((await loadPreferences()).mode).toBe('multi');
     expect((await loadPreferences()).activePresetId).toBe('');
   });
+
+  it('defaults syncUrl to true and persists disabling it across reloads', async () => {
+    expect(loadPreferencesSync().syncUrl).toBe(true);
+    expect((await loadPreferences()).syncUrl).toBe(true);
+
+    const prefs = buildDefaultPreferences();
+    prefs.syncUrl = false;
+    await savePreferences(prefs);
+
+    expect(loadPreferencesSync().syncUrl).toBe(false);
+    expect((await loadPreferences()).syncUrl).toBe(false);
+  });
 });
