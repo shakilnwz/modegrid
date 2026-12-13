@@ -23,6 +23,7 @@ const requiredDistFiles = [
   'workbench.html',
   'background.js',
   'frame-sync.js',
+  'touch-emulator.js',
   'icons/icon-16.png',
   'icons/icon-32.png',
   'icons/icon-48.png',
