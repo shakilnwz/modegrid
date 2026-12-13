@@ -3,8 +3,10 @@ import {
   DEVICE_CATALOG,
   PRESETS,
   createActiveDevice,
+  defaultInputModeForCategory,
   findDeviceSpec,
   getEffectiveDimensions,
+  getEffectiveInputMode,
   getTotalVisualSize,
 } from '../src/shared/devices';
 
@@ -66,5 +68,23 @@ describe('device catalog and presets', () => {
     expect(framed.width).toBeGreaterThan(1280);
     expect(framed.height).toBeGreaterThan(832);
     expect(frameless).toEqual({ width: 1282, height: 834 });
+  });
+
+  it('defaults input mode by device category and allows per-device overrides', () => {
+    expect(defaultInputModeForCategory('phone')).toBe('touch');
+    expect(defaultInputModeForCategory('tablet')).toBe('touch');
+    expect(defaultInputModeForCategory('laptop')).toBe('mouse');
+    expect(defaultInputModeForCategory('desktop')).toBe('mouse');
+
+    const phoneSpec = findDeviceSpec('iphone-16-pro')!;
+    const laptopSpec = findDeviceSpec('macbook-air-13')!;
+    const phoneActive = createActiveDevice(phoneSpec.id);
+    const laptopActive = createActiveDevice(laptopSpec.id);
+
+    expect(getEffectiveInputMode(phoneSpec, phoneActive)).toBe('touch');
+    expect(getEffectiveInputMode(laptopSpec, laptopActive)).toBe('mouse');
+
+    expect(getEffectiveInputMode(phoneSpec, { ...phoneActive, inputMode: 'mouse' })).toBe('mouse');
+    expect(getEffectiveInputMode(laptopSpec, { ...laptopActive, inputMode: 'touch' })).toBe('touch');
   });
 });

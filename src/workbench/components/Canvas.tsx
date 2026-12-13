@@ -26,6 +26,7 @@ interface CanvasProps {
   onFitScaleChange: (scale: number) => void;
   onQuickLaunchUrl: (rawUrl: string) => void;
   onRegisterIframe: (instanceId: string, iframe: HTMLIFrameElement | null) => void;
+  onToggleInputMode: (instanceId: string) => void;
   onRotateDevice: (instanceId: string) => void;
   onResizeDevice: (instanceId: string, width: number, height: number) => void;
   onRemoveDevice: (instanceId: string) => void;
@@ -53,6 +54,7 @@ export function Canvas({
   onFitScaleChange,
   onQuickLaunchUrl,
   onRegisterIframe,
+  onToggleInputMode,
   onRotateDevice,
   onResizeDevice,
   onRemoveDevice,
@@ -206,6 +208,7 @@ export function Canvas({
                 canRemove={mode === 'multi' && resolvedDevices.length > 1}
                 globalReloadKey={globalReloadKey}
                 onRegisterIframe={onRegisterIframe}
+                onToggleInputMode={() => onToggleInputMode(entry.active.instanceId)}
                 onRotate={() => onRotateDevice(entry.active.instanceId)}
                 onResize={(width, height) =>
                   onResizeDevice(entry.active.instanceId, width, height)

@@ -17,10 +17,13 @@ export default defineConfig({
         workbench: resolve(__dirname, 'workbench.html'),
         background: resolve(__dirname, 'src/background/service-worker.ts'),
         'frame-sync': resolve(__dirname, 'src/content/frame-sync.ts'),
+        'touch-emulator': resolve(__dirname, 'src/content/touch-emulator.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) =>
-          chunkInfo.name === 'background' || chunkInfo.name === 'frame-sync'
+          chunkInfo.name === 'background' ||
+          chunkInfo.name === 'frame-sync' ||
+          chunkInfo.name === 'touch-emulator'
             ? '[name].js'
             : 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',

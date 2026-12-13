@@ -95,4 +95,31 @@ describe('preferences localStorage persistence', () => {
     expect(loadPreferencesSync().syncUrl).toBe(false);
     expect((await loadPreferences()).syncUrl).toBe(false);
   });
+
+  it('persists per-device inputMode and strips invalid values', async () => {
+    const prefs = buildDefaultPreferences();
+    prefs.singleDevice = { ...prefs.singleDevice, inputMode: 'mouse' };
+    prefs.multiDevices = [
+      { ...prefs.multiDevices[0], inputMode: 'mouse' },
+      { ...prefs.multiDevices[1], inputMode: 'touch' },
+    ];
+
+    await savePreferences(prefs);
+
+    const loaded = await loadPreferences();
+    expect(loaded.singleDevice.inputMode).toBe('mouse');
+    expect(loaded.multiDevices[0].inputMode).toBe('mouse');
+    expect(loaded.multiDevices[1].inputMode).toBe('touch');
+
+    // Simulate corrupted/invalid inputMode persisted in storage
+    const corrupted = JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY)!);
+    corrupted.singleDevice.inputMode = 'stylus';
+    corrupted.multiDevices[0].inputMode = 123;
+    globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(corrupted));
+
+    const sanitized = loadPreferencesSync();
+    expect(sanitized.singleDevice.inputMode).toBeUndefined();
+    expect(sanitized.multiDevices[0].inputMode).toBeUndefined();
+    expect(sanitized.multiDevices[1].inputMode).toBe('touch');
+  });
 });

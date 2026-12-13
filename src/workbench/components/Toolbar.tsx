@@ -13,9 +13,12 @@ import {
   RotateCw,
   Smartphone,
   Sun,
+  Tag,
 } from 'lucide-react';
 import { PRESETS } from '../../shared/devices';
 import type { ThemeMode, WorkspaceMode, ZoomMode } from '../../shared/storage';
+import { MAX_TAB_NAME_LENGTH, sanitizeTabName } from '../../shared/tab-title';
+import { formatDisplayHost, isSimulatableUrl } from '../../shared/url';
 import { parseZoomPercent } from '../../shared/viewport';
 
 interface ToolbarProps {
@@ -23,6 +26,8 @@ interface ToolbarProps {
   activePresetId: string;
   draftUrl: string;
   activeUrl: string;
+  customTabName: string;
+  pageTitle: string;
   syncUrl: boolean;
   showFrames: boolean;
   theme: ThemeMode;
@@ -35,6 +40,7 @@ interface ToolbarProps {
   onSubmitUrl: (e: FormEvent) => void;
   onReloadAll: () => void;
   onExitToPage: () => void;
+  onCustomTabNameChange: (name: string) => void;
   onToggleSyncUrl: () => void;
   onToggleFrames: () => void;
   onZoomFit: () => void;
@@ -49,6 +55,8 @@ export function Toolbar({
   activePresetId,
   draftUrl,
   activeUrl,
+  customTabName,
+  pageTitle,
   syncUrl,
   showFrames,
   theme,
@@ -61,6 +69,7 @@ export function Toolbar({
   onSubmitUrl,
   onReloadAll,
   onExitToPage,
+  onCustomTabNameChange,
   onToggleSyncUrl,
   onToggleFrames,
   onZoomFit,
@@ -70,10 +79,14 @@ export function Toolbar({
   onTogglePicker,
 }: ToolbarProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
+  const [tabNameMenuOpen, setTabNameMenuOpen] = useState(false);
+  const [tabNameDraft, setTabNameDraft] = useState(customTabName);
   const [reloadSpinning, setReloadSpinning] = useState(false);
   const [isEditingZoom, setIsEditingZoom] = useState(false);
   const [zoomDraft, setZoomDraft] = useState('');
   const presetRef = useRef<HTMLDivElement>(null);
+  const tabNameRef = useRef<HTMLDivElement>(null);
+  const tabNameInputRef = useRef<HTMLInputElement>(null);
   const skipNextBlurCommitRef = useRef(false);
 
   useEffect(() => {
@@ -94,8 +107,42 @@ export function Toolbar({
     };
   }, [presetMenuOpen]);
 
+  useEffect(() => {
+    if (!tabNameMenuOpen) return;
+    setTabNameDraft(customTabName);
+    const focusId = window.requestAnimationFrame(() => {
+      tabNameInputRef.current?.focus();
+      tabNameInputRef.current?.select();
+    });
+    const handlePointerDown = (event: MouseEvent) => {
+      if (tabNameRef.current && !tabNameRef.current.contains(event.target as Node)) {
+        setTabNameMenuOpen(false);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTabNameMenuOpen(false);
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.cancelAnimationFrame(focusId);
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [tabNameMenuOpen, customTabName]);
+
   const activePreset = PRESETS.find((preset) => preset.id === activePresetId);
   const zoomPercent = Math.round(effectiveScale * 100);
+  const autoTabPreview =
+    sanitizeTabName(pageTitle) ||
+    (isSimulatableUrl(activeUrl) ? formatDisplayHost(activeUrl) : '') ||
+    'ModeGrid';
+
+  const handleSaveTabName = (e: FormEvent) => {
+    e.preventDefault();
+    onCustomTabNameChange(tabNameDraft);
+    setTabNameMenuOpen(false);
+  };
 
   const handleReloadClick = () => {
     onReloadAll();
@@ -269,8 +316,107 @@ export function Toolbar({
         )}
       </form>
 
-      {/* Right: URL sync toggle, Frame toggle, Zoom controls, Theme toggle, + Device */}
+      {/* Right: Tab name, URL sync toggle, Frame toggle, Zoom controls, Theme toggle, + Device */}
       <div className="flex shrink-0 items-center gap-1.5">
+        <div ref={tabNameRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setTabNameMenuOpen((prev) => !prev)}
+            aria-expanded={tabNameMenuOpen}
+            aria-haspopup="dialog"
+            aria-label="Rename browser tab"
+            title={
+              customTabName
+                ? `Tab name: ${customTabName} — click to rename`
+                : `Tab title: ${autoTabPreview} — click to set custom tab name`
+            }
+            className={
+              customTabName
+                ? 'flex h-7 items-center gap-1.5 rounded-[8px] border px-2 text-[11.5px] font-medium transition-colors hover:bg-[var(--mg-surface-hover)]'
+                : 'flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors hover:bg-[var(--mg-surface-hover)]'
+            }
+            style={{
+              background: customTabName ? 'var(--mg-accent-soft)' : 'var(--mg-surface-muted)',
+              borderColor: customTabName ? 'transparent' : 'var(--mg-border)',
+              color: customTabName ? 'var(--mg-accent)' : 'var(--mg-ink-muted)',
+            }}
+          >
+            <Tag className="h-3.5 w-3.5 shrink-0" />
+            {customTabName && (
+              <span className="max-w-[104px] truncate sm:max-w-[136px]">{customTabName}</span>
+            )}
+          </button>
+
+          {tabNameMenuOpen && (
+            <div
+              role="dialog"
+              aria-label="Tab name settings"
+              className="mg-popover absolute top-[34px] right-0 z-50 w-[264px] rounded-xl border p-2.5"
+              style={{ borderColor: 'var(--mg-border-strong)' }}
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[11.5px] font-semibold" style={{ color: 'var(--mg-ink)' }}>
+                  Tab Name
+                </span>
+                {customTabName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCustomTabNameChange('');
+                      setTabNameDraft('');
+                      setTabNameMenuOpen(false);
+                    }}
+                    className="rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors hover:bg-[var(--mg-surface-hover)]"
+                    style={{ color: 'var(--mg-accent)' }}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+
+              <form onSubmit={handleSaveTabName} className="flex items-center gap-1.5">
+                <input
+                  ref={tabNameInputRef}
+                  type="text"
+                  value={tabNameDraft}
+                  onChange={(e) => setTabNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTabNameMenuOpen(false);
+                    }
+                  }}
+                  maxLength={MAX_TAB_NAME_LENGTH}
+                  placeholder="Custom browser tab name…"
+                  aria-label="Custom browser tab name"
+                  className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-[12px] outline-none focus:border-[var(--mg-accent)]"
+                  style={{
+                    background: 'var(--mg-surface)',
+                    borderColor: 'var(--mg-border-strong)',
+                    color: 'var(--mg-ink)',
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ background: 'var(--mg-accent)' }}
+                >
+                  Save
+                </button>
+              </form>
+
+              <p
+                className="mt-2 truncate text-[11px]"
+                style={{ color: 'var(--mg-ink-muted)' }}
+                title={autoTabPreview}
+              >
+                Auto: {autoTabPreview}
+              </p>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={onToggleSyncUrl}

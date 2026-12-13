@@ -1,5 +1,7 @@
 export type DeviceCategory = 'phone' | 'tablet' | 'laptop' | 'desktop';
 
+export type InputMode = 'touch' | 'mouse';
+
 export type FrameStyle =
   | 'phone-island'
   | 'phone-classic'
@@ -23,6 +25,7 @@ export interface ActiveDevice {
   rotated: boolean;
   customWidth?: number;
   customHeight?: number;
+  inputMode?: InputMode;
 }
 
 export interface Preset {
@@ -303,6 +306,17 @@ export function defaultFrameStyleForCategory(category: DeviceCategory): FrameSty
     case 'desktop':
       return 'desktop';
   }
+}
+
+export function defaultInputModeForCategory(category: DeviceCategory): InputMode {
+  return category === 'phone' || category === 'tablet' ? 'touch' : 'mouse';
+}
+
+export function getEffectiveInputMode(device: DeviceSpec, active: ActiveDevice): InputMode {
+  if (active.inputMode === 'touch' || active.inputMode === 'mouse') {
+    return active.inputMode;
+  }
+  return defaultInputModeForCategory(device.category);
 }
 
 export function getFrameChromeDimensions(

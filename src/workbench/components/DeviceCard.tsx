@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { RefreshCw, RotateCcw, X } from 'lucide-react';
+import { MousePointer2, Pointer, RefreshCw, RotateCcw, X } from 'lucide-react';
 import {
   type ActiveDevice,
   type DeviceSpec,
   getEffectiveDimensions,
+  getEffectiveInputMode,
   getTotalVisualSize,
 } from '../../shared/devices';
+import { buildFrameName } from '../../shared/input-mode';
 import { DeviceFrame } from './DeviceFrame';
 
 export interface ForcedNavigation {
@@ -30,6 +32,7 @@ interface DeviceCardProps {
   canRemove: boolean;
   globalReloadKey: number;
   onRegisterIframe: (instanceId: string, iframe: HTMLIFrameElement | null) => void;
+  onToggleInputMode: () => void;
   onRotate: () => void;
   onResize: (width: number, height: number) => void;
   onRemove: () => void;
@@ -55,11 +58,13 @@ export function DeviceCard({
   canRemove,
   globalReloadKey,
   onRegisterIframe,
+  onToggleInputMode,
   onRotate,
   onResize,
   onRemove,
 }: DeviceCardProps) {
   const dims = getEffectiveDimensions(spec, activeDevice);
+  const inputMode = getEffectiveInputMode(spec, activeDevice);
   const visualSize = getTotalVisualSize(dims, spec.frameStyle, showFrames);
 
   const [cardNav, setCardNav] = useState(() => ({
@@ -133,7 +138,7 @@ export function DeviceCard({
       {/* Crisp 1:1 device header bar */}
       <div
         className="mb-1.5 flex items-center justify-between gap-2 px-1"
-        style={{ width: Math.max(scaledWidth, 210), maxWidth: Math.max(scaledWidth, 260) }}
+        style={{ width: Math.max(scaledWidth, 236), maxWidth: Math.max(scaledWidth, 280) }}
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span
@@ -204,6 +209,33 @@ export function DeviceCard({
         <div className="flex shrink-0 items-center gap-0.5 opacity-75 transition-opacity group-hover:opacity-100">
           <button
             type="button"
+            onClick={onToggleInputMode}
+            aria-pressed={inputMode === 'touch'}
+            aria-label={
+              inputMode === 'touch'
+                ? `Switch ${spec.name} to mouse mode`
+                : `Switch ${spec.name} to touch emulation`
+            }
+            title={
+              inputMode === 'touch'
+                ? 'Touch emulation (tap, drag & long-press) — click for mouse'
+                : 'Mouse mode — click for touch emulation (tap, drag & long-press)'
+            }
+            className="flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-[var(--mg-surface-hover)]"
+            style={{
+              background: inputMode === 'touch' ? 'var(--mg-accent-soft)' : 'transparent',
+              color: inputMode === 'touch' ? 'var(--mg-accent)' : 'var(--mg-ink-muted)',
+            }}
+          >
+            {inputMode === 'touch' ? (
+              <Pointer className="h-3.5 w-3.5" />
+            ) : (
+              <MousePointer2 className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onRotate}
             title={activeDevice.rotated ? 'Rotate back to portrait' : 'Rotate orientation'}
             className="flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-[var(--mg-surface-hover)]"
@@ -267,7 +299,7 @@ export function DeviceCard({
             <iframe
               key={iframeKey}
               ref={iframeRef}
-              name={activeDevice.instanceId}
+              name={buildFrameName(activeDevice.instanceId, inputMode)}
               src={cardNav.src}
               title={`${spec.name} (${dims.width}×${dims.height})`}
               allow="clipboard-read; clipboard-write; fullscreen"

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   type ActiveDevice,
   type DeviceSpec,
+  type InputMode,
   PRESETS,
   createActiveDevice,
+  findDeviceSpec,
+  getEffectiveInputMode,
 } from '../shared/devices';
 import type { RuntimeMessage } from '../shared/messages';
 import {
@@ -14,6 +17,11 @@ import {
   loadPreferencesSync,
   savePreferences,
 } from '../shared/storage';
+import {
+  extractWorkbenchTabName,
+  formatDocumentTitle,
+  sanitizeTabName,
+} from '../shared/tab-title';
 import { isSimulatableUrl, normalizeUrl } from '../shared/url';
 import { FrameUrlSyncCoordinator } from '../shared/url-sync';
 import { clampZoom } from '../shared/viewport';
@@ -71,6 +79,21 @@ function syncBrowserQueryUrl(nextUrl: string): void {
   }
 }
 
+function syncBrowserQueryTabName(nextName: string): void {
+  try {
+    const current = new URL(window.location.href);
+    const cleaned = sanitizeTabName(nextName);
+    if (cleaned) {
+      current.searchParams.set('name', cleaned);
+    } else {
+      current.searchParams.delete('name');
+    }
+    window.history.replaceState(null, '', current.toString());
+  } catch {
+    // Ignore history errors in restricted contexts.
+  }
+}
+
 export default function App() {
   const [prefs, setPrefs] = useState<WorkspacePreferences>(() => loadPreferencesSync());
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -78,6 +101,10 @@ export default function App() {
 
   const [url, setUrl] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
+  const [customTabName, setCustomTabName] = useState(() =>
+    extractWorkbenchTabName(window.location.href)
+  );
+  const [pageTitle, setPageTitle] = useState('');
   const [forcedNav, setForcedNav] = useState<ForcedNavigation>({ url: '', version: 0 });
   const [fallbackSync, setFallbackSync] = useState<FallbackSync>({
     url: '',
@@ -95,6 +122,17 @@ export default function App() {
   const readyIframesRef = useRef(new Set<string>());
   const syncUrlRef = useRef(prefs.syncUrl);
   const activeDeviceIdsRef = useRef<string[]>([]);
+  const pageTitleRef = useRef(pageTitle);
+  const deviceInputModesRef = useRef(new Map<string, InputMode>());
+
+  // Sync the browser tab title with custom tab name, active page title, or host fallback.
+  useEffect(() => {
+    document.title = formatDocumentTitle({
+      customTabName,
+      pageTitle,
+      activeUrl: url,
+    });
+  }, [customTabName, pageTitle, url]);
 
   // Track OS dark mode changes when theme === 'system'.
   useEffect(() => {
@@ -154,13 +192,15 @@ export default function App() {
     };
   }, []);
 
-  // Listen for direct URL updates reported via postMessage from active device iframes.
+  // Listen for direct URL and title updates reported via postMessage from active device iframes.
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: unknown; url?: unknown } | null;
-      if (!data || data.type !== 'MODEGRID_FRAME_URL' || typeof data.url !== 'string') return;
-      const nextUrl = data.url;
-      if (!isSimulatableUrl(nextUrl)) return;
+      const data = event.data as {
+        type?: unknown;
+        url?: unknown;
+        title?: unknown;
+      } | null;
+      if (!data || typeof data.type !== 'string') return;
 
       let sourceId = '';
       for (const [id, iframe] of iframeMapRef.current) {
@@ -172,6 +212,36 @@ export default function App() {
       if (!sourceId) return;
 
       readyIframesRef.current.add(sourceId);
+
+      if (data.type === 'MODEGRID_FRAME_TITLE' && typeof data.title === 'string') {
+        const cleanedTitle = sanitizeTabName(data.title);
+        if (
+          sourceId === activeDeviceIdsRef.current[0] ||
+          syncUrlRef.current ||
+          !pageTitleRef.current
+        ) {
+          setPageTitle(cleanedTitle);
+        }
+        return;
+      }
+
+      if (data.type !== 'MODEGRID_FRAME_URL' || typeof data.url !== 'string') return;
+      const nextUrl = data.url;
+      if (!isSimulatableUrl(nextUrl)) return;
+
+      const modeForFrame = deviceInputModesRef.current.get(sourceId);
+      const sourceIframe = iframeMapRef.current.get(sourceId);
+      if (modeForFrame && sourceIframe?.contentWindow) {
+        try {
+          sourceIframe.contentWindow.postMessage(
+            { type: 'MODEGRID_SET_INPUT_MODE', inputMode: modeForFrame },
+            '*'
+          );
+        } catch {
+          // Ignore postMessage failures during iframe teardown.
+        }
+      }
+
       if (!syncUrlRef.current) return;
 
       const decision = syncCoordinatorRef.current.evaluateNavigation({
@@ -251,6 +321,7 @@ export default function App() {
 
       readyIframesRef.current.clear();
       syncCoordinatorRef.current.setCanonicalUrl(normalized);
+      setPageTitle('');
       setUrl(normalized);
       setDraftUrl(normalized);
       setForcedNav((prev) => ({ url: normalized, version: prev.version + 1 }));
@@ -259,6 +330,12 @@ export default function App() {
     },
     [updatePrefs]
   );
+
+  const handleCustomTabNameChange = useCallback((nextRaw: string) => {
+    const sanitized = sanitizeTabName(nextRaw);
+    setCustomTabName(sanitized);
+    syncBrowserQueryTabName(sanitized);
+  }, []);
 
   const handleReloadAll = useCallback(() => {
     readyIframesRef.current.clear();
@@ -410,6 +487,42 @@ export default function App() {
     [updatePrefs]
   );
 
+  const handleToggleInputMode = useCallback(
+    (instanceId: string) => {
+      const allCandidates = [prefs.singleDevice, ...prefs.multiDevices];
+      const target = allCandidates.find((item) => item.instanceId === instanceId);
+      if (!target) return;
+
+      const spec = findDeviceSpec(target.deviceId, prefs.customDevices);
+      if (!spec) return;
+
+      const currentMode = getEffectiveInputMode(spec, target);
+      const nextMode: InputMode = currentMode === 'touch' ? 'mouse' : 'touch';
+
+      const applyMode = (item: ActiveDevice): ActiveDevice =>
+        item.instanceId === instanceId ? { ...item, inputMode: nextMode } : item;
+
+      updatePrefs((prev) => ({
+        ...prev,
+        singleDevice: applyMode(prev.singleDevice),
+        multiDevices: prev.multiDevices.map(applyMode),
+      }));
+
+      const iframe = iframeMapRef.current.get(instanceId);
+      if (iframe?.contentWindow) {
+        try {
+          iframe.contentWindow.postMessage(
+            { type: 'MODEGRID_SET_INPUT_MODE', inputMode: nextMode },
+            '*'
+          );
+        } catch {
+          // Ignore postMessage failures during iframe teardown.
+        }
+      }
+    },
+    [prefs.customDevices, prefs.multiDevices, prefs.singleDevice, updatePrefs]
+  );
+
   const handleResizeDevice = useCallback(
     (instanceId: string, width: number, height: number) => {
       const resize = (item: ActiveDevice): ActiveDevice =>
@@ -499,6 +612,16 @@ export default function App() {
   const activeDevices = prefs.mode === 'single' ? [prefs.singleDevice] : prefs.multiDevices;
   syncUrlRef.current = prefs.syncUrl;
   activeDeviceIdsRef.current = activeDevices.map((d) => d.instanceId);
+  pageTitleRef.current = pageTitle;
+
+  const nextInputModeMap = new Map<string, InputMode>();
+  for (const active of activeDevices) {
+    const spec = findDeviceSpec(active.deviceId, prefs.customDevices);
+    if (spec) {
+      nextInputModeMap.set(active.instanceId, getEffectiveInputMode(spec, active));
+    }
+  }
+  deviceInputModesRef.current = nextInputModeMap;
 
   return (
     <div
@@ -511,6 +634,8 @@ export default function App() {
         activePresetId={prefs.activePresetId}
         draftUrl={draftUrl}
         activeUrl={url}
+        customTabName={customTabName}
+        pageTitle={pageTitle}
         syncUrl={prefs.syncUrl}
         showFrames={prefs.showFrames}
         theme={prefs.theme}
@@ -523,6 +648,7 @@ export default function App() {
         onSubmitUrl={handleSubmitUrl}
         onReloadAll={handleReloadAll}
         onExitToPage={handleExitToPage}
+        onCustomTabNameChange={handleCustomTabNameChange}
         onToggleSyncUrl={handleToggleSyncUrl}
         onToggleFrames={handleToggleFrames}
         onZoomFit={handleZoomFit}
@@ -557,6 +683,7 @@ export default function App() {
         onFitScaleChange={setFitScale}
         onQuickLaunchUrl={navigateToUrl}
         onRegisterIframe={handleRegisterIframe}
+        onToggleInputMode={handleToggleInputMode}
         onRotateDevice={handleRotateDevice}
         onResizeDevice={handleResizeDevice}
         onRemoveDevice={handleRemoveDevice}

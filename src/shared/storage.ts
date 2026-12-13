@@ -42,6 +42,15 @@ export function buildDefaultPreferences(): WorkspacePreferences {
   };
 }
 
+function sanitizeActiveDevice(device: ActiveDevice): ActiveDevice {
+  if (device.inputMode === 'touch' || device.inputMode === 'mouse') {
+    return device;
+  }
+  const clean: ActiveDevice = { ...device };
+  delete clean.inputMode;
+  return clean;
+}
+
 function mergePreferences(raw: Partial<WorkspacePreferences> | undefined): WorkspacePreferences {
   const defaults = buildDefaultPreferences();
   if (!raw || typeof raw !== 'object') {
@@ -54,11 +63,11 @@ function mergePreferences(raw: Partial<WorkspacePreferences> | undefined): Works
       typeof raw.activePresetId === 'string' ? raw.activePresetId : defaults.activePresetId,
     multiDevices:
       Array.isArray(raw.multiDevices) && raw.multiDevices.length > 0
-        ? raw.multiDevices
+        ? raw.multiDevices.map(sanitizeActiveDevice)
         : defaults.multiDevices,
     singleDevice:
       raw.singleDevice && typeof raw.singleDevice.deviceId === 'string'
-        ? raw.singleDevice
+        ? sanitizeActiveDevice(raw.singleDevice)
         : defaults.singleDevice,
     showFrames: typeof raw.showFrames === 'boolean' ? raw.showFrames : defaults.showFrames,
     theme:
